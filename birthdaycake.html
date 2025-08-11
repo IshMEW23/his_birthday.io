@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Blow Out The Candles!</title>
+<style>
+  body {
+    background: #ffe6f0;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 30px;
+    color: #d6336c;
+  }
+  h1 {
+    font-size: 2.5em;
+  }
+  #cake {
+    margin: 30px auto;
+    width: 200px;
+    position: relative;
+  }
+  .candle {
+    position: absolute;
+    width: 20px;
+    height: 60px;
+    background: #fff;
+    border: 2px solid #555;
+    border-radius: 5px;
+  }
+  .candle:nth-child(1) { left: 30px; bottom: 80px; }
+  .candle:nth-child(2) { left: 80px; bottom: 80px; }
+  .candle:nth-child(3) { left: 130px; bottom: 80px; }
+
+  .flame {
+    width: 12px;
+    height: 20px;
+    background: orange;
+    border-radius: 50% 50% 50% 50%;
+    position: absolute;
+    top: -20px;
+    left: 4px;
+    box-shadow: 0 0 10px 4px orange;
+    animation: flicker 1s infinite;
+    transition: opacity 1s;
+  }
+
+  .flame.off {
+    opacity: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.1); }
+  }
+
+  #status {
+    font-weight: bold;
+    margin-top: 20px;
+  }
+
+</style>
+</head>
+<body>
+  <h1>Blow Out The Candles!</h1>
+  <p>Allow microphone access and blow gently to put out the candles.</p>
+
+  <div id="cake" style="height: 150px; background: pink; border-radius: 20px; position: relative;">
+    <!-- Cake base -->
+    <div style="width: 180px; height: 100px; background: #d6336c; margin: 0 auto; border-radius: 20px 20px 10px 10px;"></div>
+    <!-- Candles -->
+    <div class="candle">
+      <div class="flame" id="flame1"></div>
+    </div>
+    <div class="candle">
+      <div class="flame" id="flame2"></div>
+    </div>
+    <div class="candle">
+      <div class="flame" id="flame3"></div>
+    </div>
+  </div>
+
+  <div id="status">Waiting for microphone...</div>
+
+  <script>
+    let flames = [
+      document.getElementById('flame1'),
+      document.getElementById('flame2'),
+      document.getElementById('flame3')
+    ];
+
+    let audioContext, analyser, microphone, dataArray;
+    let blowingDetected = false;
+
+    function turnOffFlames() {
+      flames.forEach(f => f.classList.add('off'));
+      document.getElementById('status').textContent = "Candles blown out! Happy Birthday! 🎉";
+    }
+
+    function initAudio() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone not supported by your browser.");
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          analyser = audioContext.createAnalyser();
+          microphone = audioContext.createMediaStreamSource(stream);
+          microphone.connect(analyser);
+          analyser.fftSize = 512;
+          dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+          listenMic();
+          document.getElementById('status').textContent = "Listening... Blow on the mic!";
+        })
+        .catch(err => {
+          alert("Microphone permission denied or error: " + err);
+        });
+    }
+
+    function listenMic() {
+      analyser.getByteFrequencyData(dataArray);
+      let sum = dataArray.reduce((a,b) => a + b, 0);
+      let avg = sum / dataArray.length;
+
+      // console.log(avg);
+
+      if (avg > 60 && !blowingDetected) { // Adjust threshold if needed
+        blowingDetected = true;
+        turnOffFlames();
+      } else if (avg <= 60 && blowingDetected) {
+        blowingDetected = false;
+      }
+
+      requestAnimationFrame(listenMic);
+    }
+
+    initAudio();
+  </script>
+</body>
+</html>
